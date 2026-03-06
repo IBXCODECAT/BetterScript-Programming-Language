@@ -4,6 +4,9 @@
 #include <string.h>
 #include <math.h>
 #include <time.h>
+#include <dirent.h>
+#include <limits.h>
+#include <sys/stat.h>
 
 // ---------------------------------------------------------------------------
 // Value helpers
@@ -530,13 +533,148 @@ static void eval_block(Node *block, Scope *scope, Interp *interp) {
 }
 
 // ---------------------------------------------------------------------------
+// Import processing
+// ---------------------------------------------------------------------------
+
+static char *slurp_file(const char *path) {
+    FILE *f = fopen(path, "r");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);
+    rewind(f);
+    char *buf = malloc(size + 1);
+    fread(buf, 1, size, f);
+    buf[size] = '\0';
+    fclose(f);
+    return buf;
+}
+
+static int ends_with(const char *s, const char *suffix) {
+    size_t slen = strlen(s), suflen = strlen(suffix);
+    return slen >= suflen && strcmp(s + slen - suflen, suffix) == 0;
+}
+
+// Dynamic list of file paths
+typedef struct { char **paths; int count; int cap; } FileList;
+
+static void filelist_push(FileList *fl, const char *path) {
+    if (fl->count == fl->cap) {
+        fl->cap = fl->cap ? fl->cap * 2 : 16;
+        fl->paths = realloc(fl->paths, fl->cap * sizeof(char *));
+    }
+    fl->paths[fl->count++] = strdup(path);
+}
+
+// Recursively collect all *.bs files under dir, excluding self_path.
+static void collect_bs_files(const char *dir, const char *self_path, FileList *fl) {
+    DIR *d = opendir(dir);
+    if (!d) return;
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        char path[PATH_MAX];
+        snprintf(path, sizeof(path), "%s%s", dir, e->d_name);
+
+        struct stat st;
+        if (stat(path, &st) != 0) continue;
+
+        if (S_ISDIR(st.st_mode)) {
+            char subdir[PATH_MAX];
+            snprintf(subdir, sizeof(subdir), "%s%s/", dir, e->d_name);
+            collect_bs_files(subdir, self_path, fl);
+        } else if (S_ISREG(st.st_mode) && ends_with(e->d_name, ".bs")) {
+            if (!self_path || strcmp(path, self_path) != 0)
+                filelist_push(fl, path);
+        }
+    }
+    closedir(d);
+}
+
+static void process_imports(Node *program, const char *dir,
+                            const char *self_path, Interp *interp) {
+    if (program->program.get_count == 0) return;
+
+    // The entry file's directory is the project root — search it recursively
+    FileList fl = {NULL, 0, 0};
+    collect_bs_files(dir, self_path, &fl);
+
+    for (int g = 0; g < program->program.get_count; g++) {
+        Node *get = program->program.gets[g];
+
+        char target[64];
+        if (get->get_stmt.from_system[0]) {
+            strncpy(target, get->get_stmt.from_system, 63);
+        } else {
+            if (!program->program.system_name[0]) {
+                fprintf(stderr, "Error: 'get' without 'from' requires a 'system' declaration\n");
+                exit(1);
+            }
+            strncpy(target, program->program.system_name, 63);
+        }
+        target[63] = '\0';
+
+        int found[32] = {0};
+
+        for (int fi_idx = 0; fi_idx < fl.count; fi_idx++) {
+            char *src = slurp_file(fl.paths[fi_idx]);
+            if (!src) continue;
+            Node *imported = parse(src);
+            free(src);
+
+            if (strcmp(imported->program.system_name, target) != 0) {
+                node_free(imported);
+                continue;
+            }
+
+            int any_used = 0;
+            for (int fi = 0; fi < imported->program.func_count; fi++) {
+                Node *fd = imported->program.funcs[fi];
+                for (int ni = 0; ni < get->get_stmt.name_count; ni++) {
+                    if (!found[ni] && strcmp(fd->func_decl.name, get->get_stmt.names[ni]) == 0) {
+                        if (interp->func_count >= FUNC_MAX) {
+                            fprintf(stderr, "Runtime error: too many functions\n"); exit(1);
+                        }
+                        snprintf(interp->funcs[interp->func_count].name, 64, "%s", fd->func_decl.name);
+                        interp->funcs[interp->func_count].decl = fd;
+                        interp->func_count++;
+                        found[ni] = 1;
+                        any_used  = 1;
+                    }
+                }
+            }
+
+            if (any_used) {
+                if (interp->imported_count < IMPORTED_MAX)
+                    interp->imported_asts[interp->imported_count++] = imported;
+            } else {
+                node_free(imported);
+            }
+        }
+
+        for (int ni = 0; ni < get->get_stmt.name_count; ni++) {
+            if (!found[ni]) {
+                fprintf(stderr, "Error: '%s' not found in system '%s'\n",
+                        get->get_stmt.names[ni], target);
+                exit(1);
+            }
+        }
+    }
+
+    for (int i = 0; i < fl.count; i++) free(fl.paths[i]);
+    free(fl.paths);
+}
+
+// ---------------------------------------------------------------------------
 // Entry point
 // ---------------------------------------------------------------------------
 
-void interp_run(Node *program) {
-    Interp interp = {.func_count = 0};
+void interp_run(Node *program, const char *dir, const char *self_path) {
+    Interp interp = {.func_count = 0, .imported_count = 0};
 
-    // Register all functions
+    // Process imports first (populates interp.funcs from other files)
+    process_imports(program, dir, self_path, &interp);
+
+    // Register this file's own functions
     for (int i = 0; i < program->program.func_count; i++) {
         Node *fd = program->program.funcs[i];
         if (interp.func_count >= FUNC_MAX) {
@@ -548,8 +686,18 @@ void interp_run(Node *program) {
         interp.func_count++;
     }
 
+    // Require INSTRUCTIONS in the entry file
+    if (!program->program.instructions) {
+        fprintf(stderr, "Error: no INSTRUCTIONS block found\n");
+        exit(1);
+    }
+
     // Run INSTRUCTIONS block
     Scope *global = scope_new(NULL);
     eval_block(program->program.instructions, global, &interp);
     scope_free(global);
+
+    // Free imported ASTs now that execution is complete
+    for (int i = 0; i < interp.imported_count; i++)
+        node_free(interp.imported_asts[i]);
 }

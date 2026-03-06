@@ -64,6 +64,9 @@ typedef enum {
     // Special keywords
     TOK_KW_INSTRUCTIONS,
     TOK_KW_LF,
+    TOK_KW_SYSTEM,   // system
+    TOK_KW_GET,      // get
+    TOK_KW_FROM,     // from
 
     TOK_EOF,
     TOK_UNKNOWN,

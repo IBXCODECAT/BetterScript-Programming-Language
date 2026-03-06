@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <dirent.h>
+#include <sys/stat.h>
 
 #define MAX_OUTPUT  (64 * 1024)
 #define MAX_TESTS   256
@@ -13,11 +14,6 @@
 #define RED    "\033[31m"
 #define YELLOW "\033[33m"
 #define RESET  "\033[0m"
-
-static int ends_with(const char *s, const char *suffix) {
-    size_t sl = strlen(s), su = strlen(suffix);
-    return sl >= su && strcmp(s + sl - su, suffix) == 0;
-}
 
 // Run one test. Returns 1=pass, 0=fail, -1=skip.
 static int run_test(const char *display, const char *bs_path, const char *exp_path) {
@@ -60,7 +56,6 @@ static int run_test(const char *display, const char *bs_path, const char *exp_pa
             if (*ep == '\n') line++;
             ep++; ap++;
         }
-        // Extract the diverging expected / actual lines
         char exp_line[256] = "", act_line[256] = "";
         const char *el = ep; while (el > expected && *(el-1) != '\n') el--;
         const char *al = ap; while (al > actual   && *(al-1) != '\n') al--;
@@ -90,18 +85,29 @@ int main(void) {
         return 1;
     }
 
-    // Collect .bs filenames
+    // Collect test subdirectory names that contain a matching <name>.bs file
     char names[MAX_TESTS][256];
     const char *ptrs[MAX_TESTS];
     int count = 0;
     struct dirent *entry;
     while ((entry = readdir(dir)) && count < MAX_TESTS) {
-        if (ends_with(entry->d_name, ".bs")) {
-            strncpy(names[count], entry->d_name, 255);
-            names[count][255] = '\0';
-            ptrs[count] = names[count];
-            count++;
-        }
+        if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
+
+        char subpath[512];
+        snprintf(subpath, sizeof(subpath), "%s/%s", TEST_DIR, entry->d_name);
+
+        struct stat st;
+        if (stat(subpath, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
+
+        // Must have a <name>.bs entry file inside
+        char bs_path[512];
+        snprintf(bs_path, sizeof(bs_path), "%s/%s.bs", subpath, entry->d_name);
+        if (stat(bs_path, &st) != 0) continue;
+
+        strncpy(names[count], entry->d_name, 255);
+        names[count][255] = '\0';
+        ptrs[count] = names[count];
+        count++;
     }
     closedir(dir);
 
@@ -113,17 +119,12 @@ int main(void) {
     int passed = 0, failed = 0, skipped = 0;
 
     for (int i = 0; i < count; i++) {
-        char bs_path[512], exp_path[512], base[256];
+        char bs_path[512], exp_path[512];
 
-        // Strip .bs suffix for the base name
-        size_t nlen = strlen(ptrs[i]);
-        strncpy(base, ptrs[i], nlen - 3);
-        base[nlen - 3] = '\0';
+        snprintf(bs_path,  sizeof(bs_path),  "%s/%s/%s.bs",       TEST_DIR, ptrs[i], ptrs[i]);
+        snprintf(exp_path, sizeof(exp_path), "%s/%s/%s.expected",  TEST_DIR, ptrs[i], ptrs[i]);
 
-        snprintf(bs_path,  sizeof(bs_path),  "%s/%s", TEST_DIR, ptrs[i]);
-        snprintf(exp_path, sizeof(exp_path), "%s/%s.expected", TEST_DIR, base);
-
-        int result = run_test(base, bs_path, exp_path);
+        int result = run_test(ptrs[i], bs_path, exp_path);
         if      (result  > 0) passed++;
         else if (result == 0) failed++;
         else                  skipped++;

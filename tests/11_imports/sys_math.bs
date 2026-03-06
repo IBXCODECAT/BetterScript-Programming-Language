@@ -1,0 +1,11 @@
+system sys_math
+
+func add(int a, int b)
+{
+    LF.out(a + b)
+}
+
+func multiply(int a, int b)
+{
+    LF.out(a * b)
+}

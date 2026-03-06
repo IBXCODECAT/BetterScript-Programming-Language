@@ -576,6 +576,10 @@ Node *parse(const char *src) {
 
     Node *prog = node_new(NODE_PROGRAM, 1);
     int   fcap = 8;
+    prog->program.system_name[0] = '\0';
+    prog->program.gets      = NULL;
+    prog->program.get_count = 0;
+    prog->program.get_cap   = 0;
     prog->program.funcs        = malloc(fcap * sizeof(Node *));
     prog->program.func_count   = 0;
     prog->program.instructions = NULL;
@@ -583,6 +587,56 @@ Node *parse(const char *src) {
     while (!check(&p, TOK_EOF)) {
         skip_newlines(&p);
         if (check(&p, TOK_EOF)) break;
+
+        // system declaration
+        if (check(&p, TOK_KW_SYSTEM)) {
+            advance(&p);
+            Token name = expect(&p, TOK_IDENT);
+            snprintf(prog->program.system_name, 64, "%s", name.text);
+            expect_eol(&p);
+            continue;
+        }
+
+        // get statement: get { name, name } [from sysName]
+        if (check(&p, TOK_KW_GET)) {
+            advance(&p);
+            Node *g = node_new(NODE_GET, p.cur.line);
+            g->get_stmt.names      = NULL;
+            g->get_stmt.name_count = 0;
+            char from_sys[64]      = "";
+
+            expect(&p, TOK_LBRACKET);
+            int cap = 4;
+            g->get_stmt.names = malloc(cap * sizeof(*g->get_stmt.names));
+            while (!check(&p, TOK_RBRACKET) && !check(&p, TOK_EOF)) {
+                skip_newlines(&p);
+                if (g->get_stmt.name_count == cap) {
+                    cap *= 2;
+                    g->get_stmt.names = realloc(g->get_stmt.names, cap * sizeof(*g->get_stmt.names));
+                }
+                Token nm = expect(&p, TOK_IDENT);
+                strncpy(g->get_stmt.names[g->get_stmt.name_count++], nm.text, 63);
+                skip_newlines(&p);
+                if (check(&p, TOK_COMMA)) advance(&p);
+            }
+            expect(&p, TOK_RBRACKET);
+            if (check(&p, TOK_KW_FROM)) {
+                advance(&p);
+                Token sys = expect(&p, TOK_IDENT);
+                strncpy(from_sys, sys.text, 63);
+            }
+            strncpy(g->get_stmt.from_system, from_sys, 63);
+            expect_eol(&p);
+
+            if (prog->program.get_count == prog->program.get_cap) {
+                prog->program.get_cap = prog->program.get_cap ? prog->program.get_cap * 2 : 4;
+                prog->program.gets = realloc(prog->program.gets,
+                                             prog->program.get_cap * sizeof(Node *));
+            }
+            prog->program.gets[prog->program.get_count++] = g;
+            continue;
+        }
+
         if (check(&p, TOK_KW_FUNC)) {
             if (prog->program.func_count == fcap) {
                 fcap *= 2;
@@ -598,15 +652,10 @@ Node *parse(const char *src) {
             advance(&p);
             prog->program.instructions = parse_block(&p);
         } else {
-            fprintf(stderr, "[line %d] Parse error: expected 'func' or 'INSTRUCTIONS', got '%s'\n",
+            fprintf(stderr, "[line %d] Parse error: expected 'func', 'get', 'system', or 'INSTRUCTIONS', got '%s'\n",
                     p.cur.line, p.cur.text);
             exit(1);
         }
-    }
-
-    if (!prog->program.instructions) {
-        fprintf(stderr, "Error: no INSTRUCTIONS block found\n");
-        exit(1);
     }
 
     return prog;
@@ -678,7 +727,12 @@ void node_free(Node *n) {
                 node_free(n->func_call.args[i]);
             free(n->func_call.args);
             break;
+        case NODE_GET:
+            free(n->get_stmt.names);
+            break;
         case NODE_PROGRAM:
+            for (int i = 0; i < n->program.get_count; i++) node_free(n->program.gets[i]);
+            free(n->program.gets);
             for (int i = 0; i < n->program.func_count; i++)
                 node_free(n->program.funcs[i]);
             free(n->program.funcs);

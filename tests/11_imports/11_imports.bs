@@ -1,0 +1,9 @@
+system test
+
+get [add, multiply] from sys_math
+
+INSTRUCTIONS
+{
+    add(3, 4)
+    multiply(5, 6)
+}

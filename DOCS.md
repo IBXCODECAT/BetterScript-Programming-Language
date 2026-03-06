@@ -20,7 +20,8 @@ bs <file.bs>
 7. [Operators](#operators)
 8. [Control Flow](#control-flow)
 9. [Functions](#functions)
-10. [Language Features (LF)](#language-features-lf)
+10. [Systems](#systems)
+11. [Language Features (LF)](#language-features-lf)
 
 ---
 
@@ -570,6 +571,94 @@ INSTRUCTIONS
     double(n)
     LF.out(n)   // 10
 }
+```
+
+</details>
+
+---
+
+## Systems
+
+BetterScript supports a module system based on **systems**. A system is a named group of files that share functions with one another or expose them to other systems.
+
+<details>
+<summary><strong>Project structure</strong></summary>
+
+A BetterScript project is rooted at the directory containing the entry file — the file with the `INSTRUCTIONS` block. The interpreter searches this directory recursively for library files when resolving imports.
+
+A `.bsproj` file in the project root declares project metadata:
+
+```
+version = 1
+```
+
+Library files (files that only provide functions) do not need an `INSTRUCTIONS` block.
+
+</details>
+
+<details>
+<summary><strong>Declaring a system</strong></summary>
+
+Place a `system` declaration at the top of a file to assign it to a named system.
+
+```
+system mySystem
+```
+
+</details>
+
+<details>
+<summary><strong>Importing from another system</strong></summary>
+
+Use `get [names] from systemName` to import specific functions from another system. The interpreter searches all `.bs` files under the project root recursively.
+
+```
+get [add, multiply] from sys_math
+```
+
+Only top-level `func` declarations are importable — `INSTRUCTIONS` is never executed in imported files.
+
+Full example — library file (`sys_math.bs`):
+
+```
+system sys_math
+
+func add(int a, int b)
+{
+    LF.out(a + b)
+}
+
+func multiply(int a, int b)
+{
+    LF.out(a * b)
+}
+```
+
+Entry file (`main.bs`):
+
+```
+system app
+
+get [add, multiply] from sys_math
+
+INSTRUCTIONS
+{
+    add(3, 4)       // 7
+    multiply(5, 6)  // 30
+}
+```
+
+</details>
+
+<details>
+<summary><strong>Importing within the same system</strong></summary>
+
+Omit the `from` clause to import functions from other files that share the same system name.
+
+```
+system mySystem
+
+get [helperFunc]
 ```
 
 </details>

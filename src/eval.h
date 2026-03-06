@@ -53,15 +53,20 @@ typedef struct {
 // Interpreter context
 // ---------------------------------------------------------------------------
 
-#define FUNC_MAX 256
+#define FUNC_MAX     256
+#define IMPORTED_MAX  64
 
 typedef struct {
     FuncEntry funcs[FUNC_MAX];
     int       func_count;
+    Node     *imported_asts[IMPORTED_MAX]; // keep alive; freed at end of interp_run
+    int       imported_count;
 } Interp;
 
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
 
-void interp_run(Node *program);
+// dir:       directory of the entry file (for scanning imports), trailing slash
+// self_path: canonicalized path of entry file (to skip when scanning)
+void interp_run(Node *program, const char *dir, const char *self_path);

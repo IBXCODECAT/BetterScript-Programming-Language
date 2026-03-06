@@ -51,6 +51,7 @@ typedef enum {
     NODE_INDEX,         // expr[expr]
     NODE_INDEX_ASSIGN,  // name[expr] = expr
     NODE_PROGRAM,       // root: func_decls + INSTRUCTIONS block
+    NODE_GET,           // get { names } [from system]
 } NodeType;
 
 typedef struct Node Node;
@@ -137,11 +138,22 @@ struct Node {
         // NODE_INDEX_ASSIGN
         struct { char name[64]; Node *index; Node *value; } index_assign;
 
+        // NODE_GET
+        struct {
+            char (*names)[64]; // heap array of name strings
+            int   name_count;
+            char  from_system[64]; // empty string = same-system import
+        } get_stmt;
+
         // NODE_PROGRAM
         struct {
+            char   system_name[64]; // from "system" declaration (empty if none)
+            Node **gets;            // get statements (top-level)
+            int    get_count;
+            int    get_cap;
             Node **funcs;
             int    func_count;
-            Node  *instructions; // the INSTRUCTIONS block body (a NODE_BLOCK)
+            Node  *instructions;    // NULL allowed (library files have no INSTRUCTIONS)
         } program;
     };
 };

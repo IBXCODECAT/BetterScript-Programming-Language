@@ -137,6 +137,9 @@ Token lexer_next(Lexer *l) {
         if (!strcmp(buf, "abs"))          return make_tok(TOK_KW_ABS,   buf, line);
         if (!strcmp(buf, "always"))       return make_tok(TOK_KW_ALWAYS,buf, line);
         if (!strcmp(buf, "LF"))           return make_tok(TOK_KW_LF,    buf, line);
+        if (!strcmp(buf, "system"))       return make_tok(TOK_KW_SYSTEM, buf, line);
+        if (!strcmp(buf, "get"))          return make_tok(TOK_KW_GET,    buf, line);
+        if (!strcmp(buf, "from"))         return make_tok(TOK_KW_FROM,   buf, line);
         return make_tok(TOK_IDENT, buf, line);
     }
 
@@ -265,6 +268,9 @@ const char *token_type_name(TokenType t) {
         case TOK_KW_REF:           return "ref";
         case TOK_KW_INSTRUCTIONS:  return "INSTRUCTIONS";
         case TOK_KW_LF:            return "LF";
+        case TOK_KW_SYSTEM:        return "system";
+        case TOK_KW_GET:           return "get";
+        case TOK_KW_FROM:          return "from";
         case TOK_EOF:              return "EOF";
         default:                   return "UNKNOWN";
     }
