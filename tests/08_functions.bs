@@ -1,0 +1,28 @@
+INSTRUCTIONS
+{
+    greet("World")
+    greet("BetterScript")
+    add(3, 4)
+    add(100, 200)
+    shout("hello", 3)
+}
+
+func greet(byte[] name)
+{
+    LF.out("Hello, " + name + "!")
+}
+
+func add(int a, int b)
+{
+    LF.out(a + b)
+}
+
+func shout(byte[] word, int times)
+{
+    int i = 0
+    repeat times
+    {
+        LF.out(word)
+        i = i + 1
+    }
+}

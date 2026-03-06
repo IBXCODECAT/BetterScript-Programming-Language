@@ -1,0 +1,16 @@
+INSTRUCTIONS
+{
+    int n = 0
+    when n <= 3
+    {
+        LF.out(n)
+        n = n + 1
+    }
+
+    int x = 10
+    when x >= 1
+    {
+        x = x - 3
+    }
+    LF.out(x)
+}

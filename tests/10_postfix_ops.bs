@@ -1,0 +1,13 @@
+INSTRUCTIONS
+{
+    int x = 5
+    LF.out(x++)
+    LF.out(x)
+    LF.out(x--)
+    LF.out(x)
+    LF.out(4**)
+    LF.out(3***)
+    LF.out(2 ^ 8)
+    LF.out(8 >> 1)
+    LF.out(1 << 4)
+}

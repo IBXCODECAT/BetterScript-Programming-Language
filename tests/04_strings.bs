@@ -1,0 +1,13 @@
+INSTRUCTIONS
+{
+    byte[] greeting = "Hello"
+    LF.out(greeting)
+    LF.out(greeting + ", World!")
+    byte[] a = "foo"
+    byte[] b = "bar"
+    LF.out(a + b)
+    int n = 42
+    LF.out("n = " + n)
+    byte[] msg always = "constant"
+    LF.out(msg)
+}

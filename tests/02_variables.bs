@@ -1,0 +1,15 @@
+INSTRUCTIONS
+{
+    int x = 10
+    int y = 3
+    LF.out(x)
+    LF.out(y)
+    x = x + 5
+    LF.out(x)
+    int limit always = 100
+    LF.out(limit)
+    decimal ratio = 3.14
+    LF.out(ratio)
+    abs byte flags = 255
+    LF.out(flags)
+}

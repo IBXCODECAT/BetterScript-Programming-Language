@@ -1,0 +1,18 @@
+INSTRUCTIONS
+{
+    int[] nums = [10, 20, 30, 40, 50]
+    LF.out(nums)
+    LF.out(nums[0])
+    LF.out(nums[4])
+    LF.out(nums[-1])
+    LF.out(nums[-2])
+    nums[2] = 99
+    LF.out(nums[2])
+    nums[-1] = 0
+    LF.out(nums[-1])
+    int[] empty = []
+    LF.out(empty)
+    int[] locked always = [1, 2, 3]
+    LF.out(locked)
+    LF.out(locked[-1])
+}

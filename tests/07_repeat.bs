@@ -1,0 +1,22 @@
+INSTRUCTIONS
+{
+    int count = 0
+    repeat 5
+    {
+        count = count + 1
+    }
+    LF.out(count)
+
+    repeat 3
+    {
+        LF.out("hi")
+    }
+
+    int n = 4
+    int total = 0
+    repeat n
+    {
+        total = total + n
+    }
+    LF.out(total)
+}

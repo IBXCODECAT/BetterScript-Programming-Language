@@ -1,0 +1,14 @@
+INSTRUCTIONS
+{
+    LF.out(1 + 2)
+    LF.out(10 - 3)
+    LF.out(4 * 5)
+    LF.out(10 / 3)
+    LF.out(10 /? 3)
+    LF.out(50 % 200)
+    LF.out(2 ^ 10)
+    LF.out(3**)
+    LF.out(2***)
+    LF.out(16 >> 2)
+    LF.out(3 << 2)
+}

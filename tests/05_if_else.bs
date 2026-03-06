@@ -1,0 +1,27 @@
+INSTRUCTIONS
+{
+    int x = 10
+
+    if x >= 10
+    {
+        LF.out("big")
+    }
+    else
+    {
+        LF.out("small")
+    }
+
+    if x == 5
+    {
+        LF.out("five")
+    }
+    else
+    {
+        LF.out("not five")
+    }
+
+    if x <= 20
+    {
+        LF.out("within range")
+    }
+}
