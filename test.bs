@@ -1,0 +1,15 @@
+INSTRUCTIONS
+{
+    int[] countdown = [3, 2, 5]
+    int i = 0
+
+    countdown[-1] = 1
+    
+    repeat 3
+    {
+        LF.out(countdown[i])
+        LF.sleep(500)
+        i = i + 1
+    }
+    LF.out("Blast off!")
+}

@@ -1,0 +1,10 @@
+???
+This is our instructions block
+???
+
+| Make calculator
+INSTRUCTIONS
+{
+	byte[] x = new byte[2, 4]
+	LF.out(x)
+}
